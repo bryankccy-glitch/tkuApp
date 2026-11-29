@@ -142,7 +142,7 @@ export async function runPushReminders(db: SupabaseClient, send: (sub: Sub, msg:
           result.sent += 1;
           delivered = true;
         } catch (e) {
-          const status = (e as { statusCode?: number }).statusCode;
+          const status = typeof e === 'object' && e !== null && 'statusCode' in e ? e.statusCode : undefined;
           if (status === 404 || status === 410) {
             await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
             result.removed += 1;
@@ -163,6 +163,11 @@ export async function runPushReminders(db: SupabaseClient, send: (sub: Sub, msg:
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    res.status(405).json({ error: 'GET only' });
+    return;
+  }
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
     res.status(secret ? 401 : 503).json({ error: secret ? 'unauthorized' : 'CRON_SECRET not configured' });
@@ -176,9 +181,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     res.status(503).json({ error: 'push not configured' });
     return;
   }
-  webpush.setVapidDetails('https://tku-campus-os.vercel.app/about', vapidPublic, vapidPrivate);
-  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   try {
+    webpush.setVapidDetails('https://tku-campus-os.vercel.app/about', vapidPublic, vapidPrivate);
+    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
     const result = await runPushReminders(db, async (sub, msg) => {
       await webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },

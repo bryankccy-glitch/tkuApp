@@ -159,8 +159,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     res.status(503).json({ error: '伺服器尚未設定' });
     return;
   }
-  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   try {
+    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
     const { data: row, error } = await db.from('widget_tokens').select('user_id').eq('token_hash', hashToken(token)).maybeSingle();
     if (error) throw new Error(error.message);
     if (!row) {

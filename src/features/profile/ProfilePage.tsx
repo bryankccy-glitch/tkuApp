@@ -53,9 +53,13 @@ export default function ProfilePage() {
   };
 
   const exportData = async () => {
-    const bundle = await repo.exportAll();
-    downloadText(t('me.exportFile', { date: new Date().toISOString().slice(0, 10) }), JSON.stringify(bundle, null, 2), 'application/json');
-    toast({ tone: 'success', message: t('me.exported') });
+    try {
+      const bundle = await repo.exportAll();
+      downloadText(t('me.exportFile', { date: new Date().toISOString().slice(0, 10) }), JSON.stringify(bundle, null, 2), 'application/json');
+      toast({ tone: 'success', message: t('me.exported') });
+    } catch (e) {
+      toast({ tone: 'error', message: e instanceof Error ? e.message : t('common.unknownError') });
+    }
   };
 
   const deleteAll = async () => {
@@ -76,18 +80,26 @@ export default function ProfilePage() {
 
   const doSignOut = async () => {
     const wasGuest = isGuest;
-    await signOut();
-    qc.clear();
-    if (!wasGuest) toast({ tone: 'success', message: t('me.signedOut') });
-    navigate('/login', { replace: true });
+    try {
+      await signOut();
+      qc.clear();
+      if (!wasGuest) toast({ tone: 'success', message: t('me.signedOut') });
+      navigate('/login', { replace: true });
+    } catch (e) {
+      toast({ tone: 'error', message: e instanceof Error ? e.message : t('common.unknownError') });
+    }
   };
 
   const sendFeedback = async () => {
     if (!supabase || !feedback.trim()) return;
-    const { error } = await supabase.from('feedback').insert({ message: feedback.trim().slice(0, 2000), page: '/me' });
-    if (error) return toast({ tone: 'error', message: t('me.feedbackFailed') });
-    setFeedback('');
-    toast({ tone: 'success', message: t('me.feedbackThanks') });
+    try {
+      const { error } = await supabase.from('feedback').insert({ message: feedback.trim().slice(0, 2000), page: '/me' });
+      if (error) throw new Error(error.message);
+      setFeedback('');
+      toast({ tone: 'success', message: t('me.feedbackThanks') });
+    } catch {
+      toast({ tone: 'error', message: t('me.feedbackFailed') });
+    }
   };
 
   const themes: { v: ThemePref; label: string; icon: typeof Sun }[] = [

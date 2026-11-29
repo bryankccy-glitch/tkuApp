@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SchedulePage from '../SchedulePage';
@@ -74,6 +74,31 @@ describe('SchedulePage', () => {
     await user.selectOptions(within(dialog).getByLabelText('到'), '4');
     expect(within(dialog).getByLabelText('開始')).toHaveValue('10:10');
     expect(within(dialog).getByLabelText('結束')).toHaveValue('12:00');
+  });
+
+  it('shows course loading errors with a working retry', async () => {
+    const user = userEvent.setup();
+    const { repo, course } = await seededRepo();
+    vi.spyOn(repo, 'listCourses').mockRejectedValueOnce(new Error('course load failed'));
+    renderApp(routes, `/schedule/course/${course.id}`, repo);
+    expect(await screen.findByRole('alert')).toHaveTextContent('course load failed');
+    expect(screen.queryByText('找不到這門課')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '重新載入' }));
+    expect(await screen.findByRole('heading', { name: '資料結構' })).toBeInTheDocument();
+  });
+
+  it('keeps a course and its confirmation open after deletion fails, then retries', async () => {
+    const user = userEvent.setup();
+    const { repo, course } = await seededRepo();
+    vi.spyOn(repo, 'deleteCourse').mockRejectedValueOnce(new Error('course delete failed'));
+    renderApp(routes, `/schedule/course/${course.id}`, repo);
+    await user.click(await screen.findByRole('button', { name: '刪除' }));
+    await user.click(screen.getByRole('button', { name: '刪除課程' }));
+    expect(await screen.findByText('course delete failed')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await repo.listCourses(course.semesterId)).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: '刪除課程' }));
+    await waitFor(async () => expect(await repo.listCourses(course.semesterId)).toHaveLength(0));
   });
 
   it('edits and deletes a course from its detail page', async () => {

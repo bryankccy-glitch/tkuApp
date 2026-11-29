@@ -52,7 +52,8 @@ export default function TasksPage() {
 
   const toggle = (t: Task) => {
     save.mutate({ ...t, completed: !t.completed }, {
-      onSuccess: () => toast({ tone: 'success', message: t.completed ? tx('tasks.markedUndone') : tx('tasks.done'), action: t.completed ? undefined : { label: tx('tasks.undo'), run: () => save.mutate({ ...t, completed: false }) } }),
+      onSuccess: () => toast({ tone: 'success', message: t.completed ? tx('tasks.markedUndone') : tx('tasks.done'), action: t.completed ? undefined : { label: tx('tasks.undo'), run: () => save.mutate({ ...t, completed: false }, { onError: () => toast({ tone: 'error', message: tx('common.saveFailed') }) }) } }),
+      onError: () => toast({ tone: 'error', message: tx('common.saveFailed') }),
     });
   };
 
@@ -118,9 +119,13 @@ export default function TasksPage() {
         loading={remove.isPending}
         onConfirm={async () => {
           if (!deleting) return;
-          await remove.mutateAsync(deleting.id);
-          toast({ tone: 'success', message: tx('tasks.deleted') });
-          setDeleting(null);
+          try {
+            await remove.mutateAsync(deleting.id);
+            toast({ tone: 'success', message: tx('tasks.deleted') });
+            setDeleting(null);
+          } catch (e) {
+            toast({ tone: 'error', message: e instanceof Error ? e.message : tx('common.saveFailed') });
+          }
         }}
       />
     </Page>

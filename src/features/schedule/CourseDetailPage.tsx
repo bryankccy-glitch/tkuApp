@@ -4,7 +4,7 @@ import { ArrowLeft, MapPin, Pencil, Trash2 } from 'lucide-react';
 import { Page } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Button';
 import { ConfirmSheet } from '@/components/ui/Sheet';
-import { EmptyState } from '@/components/ui/misc';
+import { EmptyState, ErrorNotice } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/Toast';
 import { useSemester } from '@/app/SemesterProvider';
 import { useCourseMutations, useCourses, useNow, useTasks } from '@/lib/hooks';
@@ -25,13 +25,14 @@ export default function CourseDetailPage() {
   const toast = useToast();
   const now = useNow();
   const { semester } = useSemester();
-  const { data: courses = [], isLoading } = useCourses(semester?.id);
+  const { data: courses = [], isLoading, error, refetch } = useCourses(semester?.id);
   const { data: tasks = [] } = useTasks();
   const { save, remove } = useCourseMutations(semester?.id);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
 
   if (isLoading) return <LoadingMark />;
+  if (error) return <Page><ErrorNotice error={error} onRetry={refetch} /></Page>;
   const course = courses.find((c) => c.id === id);
   if (!course) {
     return (
@@ -132,9 +133,13 @@ export default function CourseDetailPage() {
         confirmLabel={t('course.deleteConfirm')}
         loading={remove.isPending}
         onConfirm={async () => {
-          await remove.mutateAsync(course.id);
-          toast({ tone: 'success', message: t('course.deleted', { name: course.name }) });
-          navigate('/schedule');
+          try {
+            await remove.mutateAsync(course.id);
+            toast({ tone: 'success', message: t('course.deleted', { name: course.name }) });
+            navigate('/schedule');
+          } catch (e) {
+            toast({ tone: 'error', message: e instanceof Error ? e.message : t('common.saveFailed') });
+          }
         }}
       />
     </Page>

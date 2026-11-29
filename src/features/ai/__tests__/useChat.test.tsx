@@ -23,6 +23,24 @@ describe('useChat identity history', () => {
     auth.session = { user: { id: 'alice' } };
   });
 
+  it.each(['null', '{}', '"old format"', '{broken'])('recovers from malformed stored history: %s', (stored) => {
+    localStorage.setItem('tku.chat.v2:alice', stored);
+    const { result } = renderHook(() => useChat());
+    expect(result.current.messages).toEqual([]);
+    expect(localStorage.getItem('tku.chat.v2:alice')).toBe('[]');
+  });
+
+  it('keeps valid messages while dropping malformed content and unsafe source URLs', () => {
+    const valid = history('Keep this answer');
+    localStorage.setItem('tku.chat.v2:alice', JSON.stringify([
+      ...valid, null, { id: 'bad', role: 'assistant', content: {} },
+      { id: 'bad-source', role: 'assistant', content: 'bad', sources: [{ title: 'bad', kind: 'official', url: 'javascript:alert(1)' }] },
+      { id: 'bad-url', role: 'assistant', content: 'bad', sources: [{ title: 'bad', kind: 'official', url: 'not a URL' }] },
+    ]));
+    const { result } = renderHook(() => useChat());
+    expect(result.current.messages).toEqual(valid);
+  });
+
   it('keeps two users histories separate across mounts and writes', () => {
     const alice = history('Alice private schedule');
     const bob = history('Bob private tasks');

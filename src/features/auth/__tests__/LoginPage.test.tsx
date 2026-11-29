@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,7 +12,10 @@ const auth = vi.hoisted(() => ({
   signUp: vi.fn(),
   resetPasswordForEmail: vi.fn(),
 }));
-vi.mock('@/lib/supabase', () => ({ supabase: { auth }, isCloudConfigured: true }));
+const insertFeedback = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/supabase', () => ({ supabase: { auth, from: () => ({
+  insert: insertFeedback, select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+}) }, isCloudConfigured: true }));
 
 import { AuthProvider, useAuth } from '@/app/AuthProvider';
 import LoginPage from '../LoginPage';
@@ -115,6 +118,61 @@ describe('LoginPage', () => {
       email: 'new@example.com',
       options: expect.objectContaining({ data: { display_name: '小淡' } }),
     }));
+  });
+
+  it.each(['in', 'up', 'forgot'] as const)('recovers from rejected %s requests without staying busy', async (tab) => {
+    const user = userEvent.setup();
+    renderLogin();
+    await screen.findByLabelText('Email');
+    if (tab === 'up') await user.click(screen.getByRole('tab', { name: '註冊' }));
+    if (tab === 'forgot') await user.click(screen.getByRole('button', { name: '忘記密碼？' }));
+    await user.type(screen.getByLabelText('Email'), 'student@example.com');
+    if (tab !== 'forgot') await user.type(screen.getByLabelText('密碼'), 'a-long-password');
+    const fn = tab === 'in' ? auth.signInWithPassword : tab === 'up' ? auth.signUp : auth.resetPasswordForEmail;
+    fn.mockRejectedValueOnce(new Error('network failure'));
+    const button = screen.getByRole('button', { name: tab === 'in' ? '登入' : tab === 'up' ? '建立帳號' : '寄送重設連結' });
+    await user.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('網路');
+    expect(button).toBeEnabled();
+  });
+
+  it('reports an export failure without claiming success', async () => {
+    localStorage.setItem('tku.guest', '1');
+    const repo = new LocalRepository(memoryStorage());
+    vi.spyOn(repo, 'exportAll').mockRejectedValueOnce(new Error('export failed'));
+    const user = userEvent.setup();
+    renderProfile(repo);
+    await user.click(await screen.findByRole('button', { name: /匯出我的資料/ }));
+    expect(await screen.findByText('export failed')).toBeInTheDocument();
+  });
+
+  it('preserves feedback and reports rejected submissions', async () => {
+    const session = { user: { id: 'u1', email: 'student@example.com' } };
+    auth.getSession.mockResolvedValueOnce({ data: { session } } as never);
+    vi.spyOn(SupabaseRepoModule, 'SupabaseRepository').mockImplementation(() => new LocalRepository(memoryStorage()) as never);
+    insertFeedback.mockRejectedValueOnce(new Error('network failure'));
+    const user = userEvent.setup();
+    renderProfile();
+    const field = await screen.findByLabelText('回饋內容');
+    await user.type(field, '保留這段回饋');
+    await user.click(screen.getByRole('button', { name: '送出回饋' }));
+    expect(await screen.findByText('送出失敗，請稍後再試')).toBeInTheDocument();
+    expect(field).toHaveValue('保留這段回饋');
+  });
+
+  it('keeps the account page and reports a failed sign-out', async () => {
+    const session = { user: { id: 'u1', email: 'student@example.com' } };
+    auth.getSession.mockResolvedValueOnce({ data: { session } } as never);
+    const signOut = vi.fn(async () => ({ error: new Error('sign out failed') }));
+    Object.assign(auth, { signOut });
+    vi.spyOn(SupabaseRepoModule, 'SupabaseRepository').mockImplementation(() => new LocalRepository(memoryStorage()) as never);
+    const user = userEvent.setup();
+    renderProfile();
+    await user.click(await screen.findByRole('button', { name: '登出' }));
+    expect(await screen.findByText('sign out failed')).toBeInTheDocument();
+    expect(screen.queryByText('login page')).not.toBeInTheDocument();
+    expect(screen.queryByText('已登出')).not.toBeInTheDocument();
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   });
 
   it('toggles password visibility', async () => {

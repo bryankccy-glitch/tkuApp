@@ -43,6 +43,15 @@ describe('sync-events parsing', () => {
     expect(parseDetail('<p>no fields</p>')).toBeNull();
   });
 
+  it.each([
+    ['2026/02/30 13:00', '2026/03/01 17:00'],
+    ['2026/10/24 24:00', '2026/10/25 01:00'],
+    ['2026/10/24 17:00', '2026/10/24 13:00'],
+    ['2026/13/24 13:00', '2026/13/24 17:00'],
+  ])('rejects invalid or reversed source times: %s to %s', (start, end) => {
+    expect(parseDetail(detailHtml(start, end))).toBeNull();
+  });
+
   it('keeps only upcoming, short, student activities and writes its own summary', () => {
     const now = new Date('2026-10-19T00:00:00+08:00');
     const it: ListItem = { cid: 'x', title: '講座', audience: '學生', organizer: '外交系', full: false };
@@ -97,6 +106,24 @@ describe('syncEvents', () => {
     const upd = calls.find((c) => c.op === 'update')!.payload as Record<string, string>;
     expect(upd).toMatchObject({ organizer: '課外活動輔導組', title: '社團AI與資訊推廣活動-遊戲開發者座談會' });
     expect(upd.summary).toMatch(/^主辦：課外活動輔導組｜/);
+  });
+
+  it('deduplicates an activity appearing on multiple list pages before inserting', async () => {
+    const { db, calls } = fakeDb([]);
+    const result = await syncEvents(db, new Date('2026-10-19T00:00:00+08:00'), async (url) => {
+      if (url === `${ORIGIN}/` || url === `${ORIGIN}/index.aspx?pg=2`) return LIST.replace('</table>', `${many}</table>`);
+      return get(url);
+    });
+    expect(result).toMatchObject({ listed: 13, eligible: 1, inserted: 1 });
+    expect(calls.filter((call) => call.op === 'insert')).toHaveLength(1);
+  });
+
+  it('preserves existing activities when a detail contains an impossible date', async () => {
+    const { db, calls } = fakeDb([{ id: 'e2', source_url: `${ORIGIN}/course.aspx?cid=ASBX1024AI`, status: 'published' }]);
+    const result = await syncEvents(db, new Date('2026-10-19T00:00:00+08:00'), async (url) =>
+      url.includes('course.aspx') ? detailHtml('2026/02/30 13:00', '2026/03/01 17:00') : get(url));
+    expect(result).toMatchObject({ inserted: 0, updated: 0, archived: 0, skippedDetails: 1 });
+    expect(calls).toEqual([]);
   });
 
   it('refuses to touch the table when the list page looks broken', async () => {

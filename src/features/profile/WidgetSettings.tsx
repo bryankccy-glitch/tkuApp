@@ -47,7 +47,8 @@ export function WidgetSettings() {
     setBusy(true);
     try {
       const token = newWidgetToken();
-      await supabase.from('widget_tokens').delete().eq('user_id', userId);
+      const { error: deleteError } = await supabase.from('widget_tokens').delete().eq('user_id', userId);
+      if (deleteError) throw new Error(deleteError.message);
       const { error } = await supabase.from('widget_tokens').insert({ user_id: userId, token_hash: await sha256Hex(token) });
       if (error) throw new Error(error.message);
       setScript(buildWidgetScript(token, location.origin));
@@ -62,12 +63,17 @@ export function WidgetSettings() {
   const revoke = async () => {
     if (!supabase || !userId) return;
     setBusy(true);
-    const { error } = await supabase.from('widget_tokens').delete().eq('user_id', userId);
-    setBusy(false);
-    if (error) return toast({ tone: 'error', message: t('widget.failed') });
-    setScript('');
-    setEnabled(false);
-    toast({ tone: 'success', message: t('widget.revoked') });
+    try {
+      const { error } = await supabase.from('widget_tokens').delete().eq('user_id', userId);
+      if (error) throw new Error(error.message);
+      setScript('');
+      setEnabled(false);
+      toast({ tone: 'success', message: t('widget.revoked') });
+    } catch {
+      toast({ tone: 'error', message: t('widget.failed') });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const copy = async () => {

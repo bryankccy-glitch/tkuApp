@@ -72,9 +72,13 @@ export function parsePageCount(html: string): number {
 }
 
 const DT = String.raw`(\d{4})/(\d{1,2})/(\d{1,2})\s+(\d{1,2}):(\d{2})`;
-function iso(m: RegExpMatchArray, o: number): string {
+function iso(m: RegExpMatchArray, o: number): string | null {
   const p = (i: number) => m[o + i]!.padStart(2, '0');
-  return `${m[o]}-${p(1)}-${p(2)}T${p(3)}:${p(4)}:00+08:00`;
+  const local = `${m[o]}-${p(1)}-${p(2)}T${p(3)}:${p(4)}:00`;
+  const timestamp = Date.parse(`${local}Z`);
+  // Date.parse normalizes impossible dates such as February 30; reject them explicitly.
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 19) !== local) return null;
+  return `${local}+08:00`;
 }
 
 /** Fields from an activity page (labels as on the site: 活動時間：/報名時間：/活動地點：/活動對象：). */
@@ -82,12 +86,15 @@ export function parseDetail(html: string): Detail | null {
   const text = htmlToText(html);
   const when = text.match(new RegExp(String.raw`活動時間[：:]\s*${DT}\s*[~～-]\s*${DT}`));
   if (!when) return null;
+  const start = iso(when, 1);
+  const end = iso(when, 6);
+  if (!start || !end || Date.parse(end) < Date.parse(start)) return null;
   const reg = text.match(new RegExp(String.raw`報名時間[：:]\s*${DT}\s*[~～-]\s*${DT}`));
   const place = text.match(/活動地點[：:]\s*([^\n]{1,80})/);
   const who = text.match(/活動對象[：:]\s*([^\n]{1,80})/);
   return {
-    start: iso(when, 1),
-    end: iso(when, 6),
+    start,
+    end,
     regEnd: reg ? iso(reg, 6) : null,
     location: place?.[1]?.trim() || null,
     audience: who?.[1]?.trim() || null,
@@ -155,16 +162,21 @@ export interface SyncResult { listed: number; eligible: number; inserted: number
 
 export async function syncEvents(db: SupabaseClient, now = new Date(), get: (url: string) => Promise<string> = fetchText): Promise<SyncResult> {
   const first = await get(`${ORIGIN}/`);
-  const items = parseList(first);
+  const listed = parseList(first);
   const pages = parsePageCount(first);
-  for (let pg = 2; pg <= pages; pg += 1) items.push(...parseList(await get(`${ORIGIN}/index.aspx?pg=${pg}`)));
+  for (let pg = 2; pg <= pages; pg += 1) listed.push(...parseList(await get(`${ORIGIN}/index.aspx?pg=${pg}`)));
+  const items = [...new Map(listed.map((item) => [item.cid, item])).values()];
   // A broken/changed page must not wipe the table.
   if (items.length < 10) throw new Error(`list looks wrong (${items.length} rows)`);
 
   const candidates = items.filter((it) => !it.full && /學生|不限|全校|所有|師生/.test(it.audience || '學生'));
   let skippedDetails = 0;
   const details = await mapLimit(candidates, 6, async (it) => {
-    try { return parseDetail(await get(`${ORIGIN}/course.aspx?cid=${encodeURIComponent(it.cid)}`)); }
+    try {
+      const detail = parseDetail(await get(`${ORIGIN}/course.aspx?cid=${encodeURIComponent(it.cid)}`));
+      if (!detail) skippedDetails += 1;
+      return detail;
+    }
     catch { skippedDetails += 1; return null; }
   });
 
@@ -223,6 +235,11 @@ export async function syncEvents(db: SupabaseClient, now = new Date(), get: (url
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    res.status(405).json({ error: 'GET only' });
+    return;
+  }
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) {
     res.status(503).json({ error: 'CRON_SECRET not configured' });
@@ -238,8 +255,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     res.status(503).json({ error: 'Supabase not configured' });
     return;
   }
-  const db = createClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   try {
+    const db = createClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
     const result = await syncEvents(db);
     console.log('sync-events', JSON.stringify(result));
     res.status(200).json(result);

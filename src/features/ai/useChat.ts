@@ -1,3 +1,4 @@
+import { z } from '@/lib/zod';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSemester } from '@/app/SemesterProvider';
 import { useAuth } from '@/app/AuthProvider';
@@ -13,11 +14,33 @@ import type { ChatMessage } from './types';
 const LEGACY_KEY = 'tku.chat.v1';
 const MAX_HISTORY = 60;
 
+// Browser storage can contain an older format or malformed values; validate before rendering.
+const messageSchema = z.object({
+  id: z.string(),
+  role: z.enum(['user', 'assistant']),
+  content: z.string(),
+  asked: z.string().optional(),
+  sources: z.array(z.object({
+    title: z.string(),
+    publisher: z.string().optional(),
+    url: z.url().refine((url) => URL.canParse(url) && ['https:', 'http:'].includes(new URL(url).protocol)).optional(),
+    updated: z.string().optional(),
+    kind: z.enum(['official', 'personal', 'campus']),
+  })).optional(),
+  error: z.boolean().optional(),
+  engine: z.enum(['local', 'cloud']).optional(),
+});
+
 function load(key: string): ChatMessage[] {
   try {
     // The shared history has no known owner, so discard it without reading it.
     localStorage.removeItem(LEGACY_KEY);
-    return JSON.parse(localStorage.getItem(key) ?? '[]') as ChatMessage[];
+    const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    if (!Array.isArray(stored)) return [];
+    return stored.flatMap((value: unknown) => {
+      const parsed = messageSchema.safeParse(value);
+      return parsed.success ? [parsed.data] : [];
+    }).slice(-MAX_HISTORY);
   } catch {
     return [];
   }

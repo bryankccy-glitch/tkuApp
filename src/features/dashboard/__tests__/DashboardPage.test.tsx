@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import DashboardPage from '../DashboardPage';
+import userEvent from '@testing-library/user-event';
 import { renderApp } from '@/test/renderApp';
 import { LocalRepository } from '@/lib/data/local';
 import { memoryStorage } from '@/test/memoryStorage';
@@ -11,6 +12,17 @@ describe('DashboardPage', () => {
     renderApp([{ path: '/', element: <DashboardPage /> }], '/');
     expect(await screen.findByText('這週沒有排課')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '新增課程' })).toHaveAttribute('href', '/schedule?add=1');
+  });
+
+  it('reports a failed task completion without hiding the task', async () => {
+    const user = userEvent.setup();
+    const repo = new LocalRepository(memoryStorage());
+    await repo.upsertTask({ title: '待完成作業', kind: 'homework', dueAt: new Date(Date.now() - 86400_000).toISOString(), priority: 'medium', completed: false, remindMinutesBefore: null });
+    vi.spyOn(repo, 'upsertTask').mockRejectedValueOnce(new Error('failed'));
+    renderApp([{ path: '/', element: <DashboardPage /> }], '/', repo);
+    await user.click(await screen.findByRole('checkbox', { name: '標記為已完成：待完成作業' }));
+    expect(await screen.findByText('儲存失敗，請再試一次')).toBeInTheDocument();
+    expect((await repo.listTasks())[0]?.completed).toBe(false);
   });
 
   it('renders stored profile, today classes and tasks', async () => {

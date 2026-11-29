@@ -6,10 +6,13 @@ import { TASK_KIND_LABELS } from '@/lib/labels';
 import { useTaskMutations } from '@/lib/hooks';
 import { cn } from '@/lib/cn';
 import { t } from '@/i18n/t';
+import { useToast } from '@/components/ui/Toast';
 import { TaskCheck } from '@/features/tasks/TaskCheck';
 
 export function TaskSummary({ tasks, courses, now }: { tasks: Task[]; courses: Course[]; now: Date }) {
   const { save } = useTaskMutations();
+  const toast = useToast();
+  const saveFailed = () => toast({ tone: 'error', message: t('common.saveFailed') });
   const overdue = filterTasks(tasks, 'overdue', now);
   const week = filterTasks(tasks, 'week', now).filter((t) => new Date(t.dueAt) >= now);
   const exams = upcomingExams(tasks, now);
@@ -42,7 +45,7 @@ export function TaskSummary({ tasks, courses, now }: { tasks: Task[]; courses: C
             const late = new Date(t.dueAt) < now;
             return (
               <li key={t.id} className="flex items-center gap-3 py-2.5">
-                <TaskCheck task={t} onToggle={() => save.mutate({ ...t, completed: !t.completed })} />
+                <TaskCheck task={t} onToggle={() => save.mutate({ ...t, completed: !t.completed }, { onError: saveFailed })} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-body font-medium text-ink">{t.title}</p>
                   <p className="truncate text-caption text-muted">

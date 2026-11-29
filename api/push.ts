@@ -30,8 +30,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   const token = typeof req.headers.authorization === 'string' ? req.headers.authorization.match(/^Bearer (\S+)$/)?.[1] : undefined;
   if (!token) { res.status(401).json({ error: '請先登入。' }); return; }
   const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
-  const client = createClient(url, anon, { ...options, global: { headers: { Authorization: `Bearer ${token}` } } });
   try {
+    const client = createClient(url, anon, { ...options, global: { headers: { Authorization: `Bearer ${token}` } } });
     const { data: auth, error: authError } = await client.auth.getUser(token);
     if (authError || !auth.user) { res.status(401).json({ error: '請重新登入。' }); return; }
     const body = z.object({ endpoint: z.string().url().max(4096).refine(isPushEndpoint) }).safeParse(req.body);

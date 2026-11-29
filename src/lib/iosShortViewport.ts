@@ -99,6 +99,8 @@ export function fixShortViewport() {
 
 /** Start a fresh round of attempts (e.g. once the launch splash is gone and the page has settled). */
 export function retryShortViewport() {
+  // Regular browser tabs do not need delayed DOM work after every loading screen.
+  if (typeof window === 'undefined' || !isStandalone()) return;
   attempts = 0;
   for (const ms of [0, 400, 1200]) setTimeout(fixShortViewport, ms);
 }

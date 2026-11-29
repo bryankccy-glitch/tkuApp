@@ -37,10 +37,15 @@ export default function ResetPasswordPage() {
     const parsed = schema.safeParse({ password, confirm });
     if (!parsed.success) return setError(parsed.error.issues[0]!.message);
     setSaving(true);
-    const { error: err } = await supabase!.auth.updateUser({ password: parsed.data.password });
-    setSaving(false);
-    if (err) return setError(err.message);
-    navigate('/', { replace: true });
+    try {
+      const { error: err } = await supabase!.auth.updateUser({ password: parsed.data.password });
+      if (err) return setError(err.message);
+      navigate('/', { replace: true });
+    } catch {
+      setError(t('auth.network'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (

@@ -53,11 +53,17 @@ export default function LoginPage() {
 
     if (tab === 'forgot') {
       setLoading(true);
-      const { error: err } = await supabase!.auth.resetPasswordForEmail(em.data, { redirectTo: `${location.origin}/reset-password` });
-      setLoading(false);
-      // Same message whether or not the account exists, so the form can't be used to probe emails.
-      if (err) return setError(/rate/i.test(err.message) ? t('auth.rateLimited') : t('auth.sendFailed'));
-      return setInfo(t('auth.resetSent'));
+      try {
+        const { error: err } = await supabase!.auth.resetPasswordForEmail(em.data, { redirectTo: `${location.origin}/reset-password` });
+        // Same message whether or not the account exists, so the form can't be used to probe emails.
+        if (err) return setError(/rate/i.test(err.message) ? t('auth.rateLimited') : t('auth.sendFailed'));
+        setInfo(t('auth.resetSent'));
+      } catch {
+        setError(t('auth.network'));
+      } finally {
+        setLoading(false);
+      }
+      return;
     }
 
     const pw = pwSchema.safeParse(password);
@@ -65,24 +71,29 @@ export default function LoginPage() {
     const name = nickname.trim().slice(0, 40);
 
     setLoading(true);
-    const res = tab === 'in'
-      ? await supabase!.auth.signInWithPassword({ email: em.data, password: pw.data })
-      : await supabase!.auth.signUp({
-          email: em.data,
-          password: pw.data,
-          options: { emailRedirectTo: location.origin, data: name ? { display_name: name } : undefined },
-        });
-    setLoading(false);
-    if (res.error) {
-      const msg = res.error.message;
-      if (msg === 'Invalid login credentials') return setError(t('auth.badCredentials'));
-      if (/email not confirmed/i.test(msg)) return setError(t('auth.notConfirmed'));
-      if (/already registered/i.test(msg)) return setError(t('auth.alreadyRegistered'));
-      if (/rate/i.test(msg)) return setError(t('auth.rateLimited'));
-      if (/failed to fetch|network|load failed/i.test(msg)) return setError(t('auth.network'));
-      return setError(msg);
+    try {
+      const res = tab === 'in'
+        ? await supabase!.auth.signInWithPassword({ email: em.data, password: pw.data })
+        : await supabase!.auth.signUp({
+            email: em.data,
+            password: pw.data,
+            options: { emailRedirectTo: location.origin, data: name ? { display_name: name } : undefined },
+          });
+      if (res.error) {
+        const msg = res.error.message;
+        if (msg === 'Invalid login credentials') return setError(t('auth.badCredentials'));
+        if (/email not confirmed/i.test(msg)) return setError(t('auth.notConfirmed'));
+        if (/already registered/i.test(msg)) return setError(t('auth.alreadyRegistered'));
+        if (/rate/i.test(msg)) return setError(t('auth.rateLimited'));
+        if (/failed to fetch|network|load failed/i.test(msg)) return setError(t('auth.network'));
+        return setError(msg);
+      }
+      if (tab === 'up' && !res.data.session) setInfo(t('auth.verifySent'));
+    } catch {
+      setError(t('auth.network'));
+    } finally {
+      setLoading(false);
     }
-    if (tab === 'up' && !res.data.session) setInfo(t('auth.verifySent'));
   };
 
   const guest = () => { continueAsGuest(); navigate('/', { replace: true }); };

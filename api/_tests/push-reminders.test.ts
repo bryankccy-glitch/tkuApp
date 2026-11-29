@@ -71,7 +71,7 @@ describe('runPushReminders', () => {
     expect((await runPushReminders(db, send, at('08:06'))).sent).toBe(0);
     expect(delivered).toHaveLength(6);
   });
-  it('releases an all-failed delivery for the next cron retry, but retains successful claims', async () => {
+  it.each([new Error('network failure'), null, 'network failure'])('releases a failed delivery (%s) for retry while retaining successful claims', async (failure: unknown) => {
     const sub: Sub = { endpoint: 'https://fcm.googleapis.com/a', user_id: 'u1', p256dh: 'k', auth: 'a', class_minutes: 10, tasks: false };
     let claimed = false;
     const db = { from: (table: string) => {
@@ -89,7 +89,7 @@ describe('runPushReminders', () => {
       };
       return q;
     } } as never;
-    const failed = await runPushReminders(db, async () => { throw new Error('network failure'); }, at('08:00'));
+    const failed = await runPushReminders(db, async () => { throw failure; }, at('08:00'));
     expect(failed.failed).toBe(1);
     expect(claimed).toBe(false);
     const retry = await runPushReminders(db, async () => {}, at('08:01'));

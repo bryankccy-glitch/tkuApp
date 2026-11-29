@@ -24,6 +24,18 @@ function setSafeTop(top: number) {
 describe('iOS short viewport (WebKit 301108)', () => {
   afterEach(() => { (document.activeElement as HTMLElement | null)?.blur(); });
 
+  it('does not schedule delayed viewport work in a regular browser', async () => {
+    vi.useFakeTimers();
+    try {
+      const mod = await load(874, 812, false);
+      const pending = vi.getTimerCount();
+      mod.retryShortViewport();
+      expect(vi.getTimerCount()).toBe(pending);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('flags the page and exposes the gap when the home-screen app is a status bar short', async () => {
     const mod = await load(874, 812);
     expect(mod.applyShortViewport()).toBe(62);

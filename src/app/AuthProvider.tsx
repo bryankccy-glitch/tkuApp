@@ -89,7 +89,8 @@ export function AuthProvider({ children, localRepository = localRepo }: { childr
           // removePushSubscription persists tku.push.pendingRemoval before attempting cleanup.
           // Leave it for the next authenticated session, even when push is unavailable.
         });
-        await client.auth.signOut();
+        const { error } = await client.auth.signOut();
+        if (error) throw error;
       },
     };
   }, [session, loading, guest, localRepository, continueAsGuest]);

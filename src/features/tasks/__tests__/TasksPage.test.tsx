@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import TasksPage from '../TasksPage';
@@ -44,6 +44,31 @@ describe('TasksPage', () => {
     const confirm = await screen.findByRole('dialog', { name: '刪除這個待辦？' });
     await user.click(within(confirm).getByRole('button', { name: '刪除' }));
     await waitFor(async () => expect(await repo.listTasks()).toHaveLength(0));
+  });
+
+  it('reports failed completion and deletion, keeps the task and allows retry', async () => {
+    const user = userEvent.setup();
+    const repo = new LocalRepository(memoryStorage());
+    await repo.upsertTask({ title: '保留的作業', kind: 'homework', dueAt: new Date().toISOString(), priority: 'medium', completed: false, remindMinutesBefore: null });
+    renderApp(routes, '/tasks', repo);
+    await user.click(await screen.findByRole('tab', { name: '全部' }));
+    const save = vi.spyOn(repo, 'upsertTask').mockRejectedValueOnce(new Error('completion failed'));
+    await user.click(await screen.findByRole('checkbox', { name: '標記為已完成：保留的作業' }));
+    expect(await screen.findByText('儲存失敗，請再試一次')).toBeInTheDocument();
+    expect((await repo.listTasks())[0]?.completed).toBe(false);
+    save.mockRestore();
+
+    const remove = vi.spyOn(repo, 'deleteTask').mockRejectedValueOnce(new Error('delete failed'));
+    await user.click(screen.getByRole('button', { name: '刪除' }));
+    const dialog = await screen.findByRole('dialog', { name: '刪除這個待辦？' });
+    await user.click(within(dialog).getByRole('button', { name: '刪除' }));
+    expect(await screen.findByText('delete failed')).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(await repo.listTasks()).toHaveLength(1);
+    await user.click(within(dialog).getByRole('button', { name: '刪除' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(await repo.listTasks()).toHaveLength(0);
+    remove.mockRestore();
   });
 
   it('shows overdue tasks under 已逾期', async () => {
