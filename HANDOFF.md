@@ -1,5 +1,9 @@
 # TKU Campus OS — Development Handoff
 
+## 2026-11-29 18:40（台北）Claude：驗收 Codex 全面稽核（worktree fix/full-audit-codex，未 commit）
+- Codex 於最終檢查時額度用盡；Claude 補跑：lint、typecheck 通過；vitest **345 passed、1 skipped**；build 通過；Playwright E2E **138/140**（desktop＋mobile）。
+- 失敗 2 項皆為 `e2e/map-3d.spec.ts`（3D 地圖畫布 aria-label／OpenStreetMap 標示，需 WebGL 與外部圖磚）；在未修改的 main 以同一瀏覽器重跑同樣失敗，判定為既有環境限制，非本次修改（本次未動 src/features/explore）。
+
 ## Last Updated
 2026-11-26（Asia/Taipei, UTC+8）
 
