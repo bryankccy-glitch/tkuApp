@@ -6,7 +6,7 @@ import { CAMPUS_CENTER, type CampusPlace } from '@/data/places';
 import type { MyLocation } from '@/hooks/useMyLocation';
 import { t } from '@/i18n/t';
 import { useResolvedTheme } from '@/hooks/useResolvedTheme';
-import { pinHtml } from './mapStyle';
+import { pinHtml, spreadPins } from './mapStyle';
 
 // The entire renderer (including MapLibre and its CSS) is fetched only on 3D entry.
 const CampusMap3D = lazy(() => import('./CampusMap3D').catch(() => ({ default: MapUnavailable })));
@@ -44,10 +44,30 @@ export default function CampusMap({ places, selected, me, recenter = 0, onSelect
     setMode('2d');
     try { localStorage.setItem('tku.explore.mapMode', '2d'); } catch { /* Storage can be disabled. */ }
   }, []);
-  useEffect(() => { if (mode === '2d') map.current?.invalidateSize(); }, [mode]);
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
+  /** Moves overlapping 2D tags apart on screen (only the tag moves; the marker stays on the building). */
+  const spread = useCallback(() => {
+    const m = map.current, g = layer.current;
+    if (!m || !g) return;
+    const tags: { el: HTMLElement; latlng: L.LatLng }[] = [];
+    g.eachLayer((l) => {
+      const tag = l instanceof L.Marker ? l.getElement()?.querySelector<HTMLElement>('.map-pin') : null;
+      if (tag && l instanceof L.Marker) tags.push({ el: tag, latlng: l.getLatLng() });
+    });
+    // Hidden (3D mode) → no sizes yet; spread again when 2D is shown.
+    if (!tags.length || !tags[0]!.el.offsetWidth) return;
+    const offsets = spreadPins(tags.map(({ el: tag, latlng }) => {
+      const p = m.latLngToContainerPoint(latlng);
+      return { x: p.x, y: p.y, w: tag.offsetWidth, h: tag.offsetHeight, fixed: tag.classList.contains('map-pin--active') };
+    }));
+    tags.forEach(({ el: tag }, i) => {
+      tag.style.setProperty('--dx', `${offsets[i]!.dx}px`);
+      tag.style.setProperty('--dy', `${offsets[i]!.dy}px`);
+    });
+  }, []);
+  useEffect(() => { if (mode === '2d') { map.current?.invalidateSize(); spread(); } }, [mode, spread]);
   const meLayer = useRef<L.LayerGroup | null>(null);
   const centeredFor = useRef(-1);
 
@@ -70,13 +90,7 @@ export default function CampusMap({ places, selected, me, recenter = 0, onSelect
     const g = layer.current;
     if (!g) return;
     g.clearLayers();
-    const centre = L.divIcon({
-      className: '',
-      html: '<span class="map-centre"></span>',
-      iconSize: [18, 18],
-      iconAnchor: [9, 18],
-    });
-    L.marker([CAMPUS_CENTER.lat, CAMPUS_CENTER.lng], { icon: centre, title: t('map.campus') }).bindPopup(t('map.campusPopup')).addTo(g);
+    // No separate campus-centre marker: it sat on top of building C and every building is already pinned.
     places.filter((p) => p.coords).forEach((p) => {
       const active = p.code === selected?.code;
       // Anchor at the tag's centre so the code sits on the building; the selected one floats above the rest.
@@ -87,7 +101,16 @@ export default function CampusMap({ places, selected, me, recenter = 0, onSelect
         .addTo(g);
     });
     if (selected?.coords) map.current?.setView([selected.coords.lat, selected.coords.lng], 18);
-  }, [places, selected, onSelect]);
+    spread();
+  }, [places, selected, onSelect, spread]);
+
+  // Re-spread after every zoom: tags that overlap when zoomed out separate by themselves when zoomed in.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    m.on('zoomend', spread);
+    return () => { m.off('zoomend', spread); };
+  }, [spread]);
 
   useEffect(() => {
     const g = meLayer.current;

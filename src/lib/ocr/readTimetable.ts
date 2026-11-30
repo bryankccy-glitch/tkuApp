@@ -65,7 +65,13 @@ export function parsePeriodLabel(s: string): number | null {
 
 /** Fix systematic slips of the TKU page font, e.g. the full-width dash in「體育－高爾夫」. */
 export function tidyCourse(name: string): string {
-  return name.replace(/體育[一ー_]/g, '體育－').replace(/\(([^()]*)\)/g, '（$1）');
+  return name.replace(/體育[一ー_]/g, '體育－').replace(/\(([^()]*)\)/g, '（$1）')
+    .replace(/P[vy]th[o0]n/gi, 'Python');
+}
+
+/** 「末來」is not a word; it is always a misread「未來」(e.g. 未來學學門). */
+export function tidyGroup(group: string): string {
+  return group.replace(/\s/g, '').replace(/末來/g, '未來');
 }
 
 export interface ReadProgress { done: number; total: number }
@@ -126,6 +132,15 @@ export async function readTimetableImage(file: Blob, onProgress?: (p: ReadProgre
             const alt = v.length === job.lines.length ? v[i] : undefined;
             if (alt) readings.push((await worker.recognize(lineCanvas(alt))).data.text.trim());
           }
+          // Single-line mode sometimes returns nothing at all for a clear line (seen on small phone
+          // screenshots). Raw-line mode with a tight margin reads those; only used as a fallback.
+          if (readings.every((r) => !r)) {
+            await worker.setParameters({ tessedit_pageseg_mode: PSM.RAW_LINE });
+            for (const img of [l, ...variants.map((v) => (v.length === job.lines.length ? v[i] : undefined))]) {
+              if (img) readings.push((await worker.recognize(lineCanvas(img, 4))).data.text.trim());
+            }
+            await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
+          }
           readingsByKey.set(key, readings);
         }
         onProgress?.({ done: ++done, total });
@@ -148,7 +163,7 @@ export async function readTimetableImage(file: Blob, onProgress?: (p: ReadProgre
       const parsed = parseCellLines(texts);
       const period = job.period + first - 1;
       if (!parsed || period > 14) continue;
-      cells.push({ weekday: job.weekday, period, group: parsed.group.replace(/\s/g, ''), course: tidyCourse(parsed.course), teacher: parsed.teacher, room: parsed.room });
+      cells.push({ weekday: job.weekday, period, group: tidyGroup(parsed.group), course: tidyCourse(tidyGroup(parsed.course)), teacher: parsed.teacher, room: parsed.room });
     }
     return normalizeImportCells(cells);
   } finally {

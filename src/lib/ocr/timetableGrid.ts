@@ -7,6 +7,7 @@
  *    group / course / teacher / room, with fixes for common OCR slips.
  * Pure functions on RGBA pixel data, so the same code runs in the browser and in tests.
  */
+import { CAMPUS_PLACES } from '@/data/places';
 
 export interface Pixels { width: number; height: number; data: Uint8ClampedArray | Uint8Array }
 export interface Grid { xs: number[]; ys: number[] }
@@ -94,9 +95,11 @@ function verticalRules(p: Pixels, top: number, bottom: number): number[] | null 
 
 /** Text lines of one cell as clean binary images, scaled up for OCR. Empty cell → []. */
 export function cellLineImages(p: Pixels, x0: number, y0: number, x1: number, y1: number, scale = 3, threshold = 0, contrast = 1.0): LineImage[] {
-  // Skip the ruled lines themselves (text starts right after the left rule).
-  const isRuleCol = (x: number) => { let c = 0; for (let y = y0 + 3; y < y1 - 3; y += 1) if (lum(p, x, y) < 215) c += 1; return c > (y1 - y0 - 6) * 0.85; };
-  const isRuleRow = (y: number) => { let c = 0; for (let x = x0 + 3; x < x1 - 3; x += 1) if (lum(p, x, y) < 215) c += 1; return c > (x1 - x0 - 6) * 0.85; };
+  // Skip the ruled lines themselves (text starts right after the left rule). The faint threshold also
+  // drops a rule's anti-aliased fringe, which would otherwise be read as an extra「|」or「有」;
+  // text never covers 85% of a cell's full height or width, so this cannot eat a glyph.
+  const isRuleCol = (x: number) => { let c = 0; for (let y = y0 + 3; y < y1 - 3; y += 1) if (lum(p, x, y) < 245) c += 1; return c > (y1 - y0 - 6) * 0.85; };
+  const isRuleRow = (y: number) => { let c = 0; for (let x = x0 + 3; x < x1 - 3; x += 1) if (lum(p, x, y) < 245) c += 1; return c > (x1 - x0 - 6) * 0.85; };
   let lx = x0, rx = x1, ty = y0, by = y1;
   while (lx < x1 && isRuleCol(lx)) lx += 1;
   while (rx > lx && isRuleCol(rx)) rx -= 1;
@@ -114,22 +117,31 @@ export function cellLineImages(p: Pixels, x0: number, y0: number, x1: number, y1
     let minX = w, maxX = 0;
     for (let y = a; y <= b; y += 1) for (let x = 0; x < w; x += 1) if (ink[y * w + x]) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
     const textW = Math.max(1, maxX - minX + 1);
-    // Underline: a row (and its anti-aliased neighbours) inked across almost the whole text width.
-    const faint = (y: number) => { let c = 0; for (let x = minX; x <= maxX; x += 1) if (lum(p, left + x, top + y) < 245) c += 1; return c; };
+    // Underline: the band's bottom rows, inked across almost the whole text width, plus their
+    // anti-aliased neighbours. Scan up from the bottom and stop at the first row that is not one,
+    // and require one solid row: at small sizes a line of dense glyphs has rows whose anti-aliasing
+    // alone spans the width, and removing those would cut off the bottom half of every character.
+    const count = (y: number, limit: number) => { let c = 0; for (let x = minX; x <= maxX; x += 1) if (lum(p, left + x, top + y) < limit) c += 1; return c; };
     const under = new Set<number>();
-    for (let y = Math.round(a + (b - a) * 0.6); y <= b; y += 1) {
-      if (faint(y) > textW * 0.9) under.add(y);
+    let solid = false;
+    for (let y = b; y >= Math.round(a + (b - a) * 0.6) && count(y, 245) > textW * 0.9; y -= 1) {
+      under.add(y);
+      if (count(y, 190) > textW * 0.9) solid = true;
     }
+    if (!solid) under.clear();
     const keep = (y: number) => !under.has(y);
     let inkN = 0, blueN = 0;
     for (let y = a; y <= b; y += 1) for (let x = 0; x < w; x += 1) {
       if (!ink[y * w + x]) continue;
       inkN += 1;
       const i = ((top + y) * p.width + left + x) * 4;
-      if (p.data[i + 2]! - p.data[i]! > 60) blueN += 1;
+      // Link blue, and the purple of a visited link: blue well above green (black and grey text are neutral).
+      if (p.data[i + 2]! - p.data[i + 1]! > 60) blueN += 1;
     }
     const pad = 3;
-    const bw = w + pad * 2, bh = b - a + 1 + pad * 2;
+    // Crop to the text's own width: a short line followed by a cell-wide blank (「資管二」) is often
+    // read as nothing at all by Tesseract's single-line mode.
+    const bw = textW + pad * 2, bh = b - a + 1 + pad * 2;
     const W2 = bw * scale, H2 = bh * scale;
     const data = new Uint8ClampedArray(W2 * H2 * 4).fill(255);
     // Smooth upscale of the cell's luminance, then threshold → crisp black glyphs.
@@ -137,7 +149,7 @@ export function cellLineImages(p: Pixels, x0: number, y0: number, x1: number, y1
       const sy = Y / scale - pad + a - 0.5;
       const yi = Math.floor(sy), fy = sy - yi;
       for (let X = 0; X < W2; X += 1) {
-        const sx = X / scale - pad - 0.5;
+        const sx = X / scale - pad + minX - 0.5;
         const xi = Math.floor(sx), fx = sx - xi;
         let v = 0;
         for (const [dx, dy, wgt] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]] as const) {
@@ -164,9 +176,16 @@ export function normalizeRoom(raw: string): string {
   const s = raw.replace(/\s+/g, '').replace(/[＿_]/g, '');
   const m = s.match(/^([A-Za-z]{1,2})(.*)$/);
   if (!m) return s;
-  const digits = m[2]!.split('').map((c) => ROOM_FIX[c] ?? c).join('').replace(/[^0-9A-Z]/g, '');
-  return `${m[1]!.toUpperCase()}${digits}`;
+  let [building, rest] = [m[1]!, m[2]!];
+  // "BI118" is B + a misread 1, not a building "BI": two letters only when campus has such a code.
+  if (building.length === 2 && !TWO_LETTER_BUILDINGS.has(building.toUpperCase()) && building[1]! in ROOM_FIX) {
+    rest = building[1]! + rest;
+    building = building[0]!;
+  }
+  const digits = rest.split('').map((c) => ROOM_FIX[c] ?? c).join('').replace(/[^0-9A-Z]/g, '');
+  return `${building.toUpperCase()}${digits}`;
 }
+const TWO_LETTER_BUILDINGS = new Set(CAMPUS_PLACES.map((p) => p.code).filter((code) => code.length === 2));
 
 export interface CellLine { text: string; link?: boolean }
 

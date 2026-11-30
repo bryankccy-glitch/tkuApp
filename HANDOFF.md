@@ -1,5 +1,18 @@
 # TKU Campus OS — Development Handoff
 
+## 2026-11-30 16:40（台北）Claude：課表截圖辨識調整＋課表功能滲透測試（main 工作目錄，未 commit、未部署）
+- 測試資料：使用者提供的 iPhone 截圖（115-1「查詢選課課表」，1170×2532，含他人姓名學號，只在本機測、未進 Git）。逐格人工核對 28 格作為正確答案。
+- 原本成績：班級 17/28、課名 17/28、老師 21/28、教室 27/28。字只有約 11px 高時，前處理有三個錯：(1) 去底線把「經濟學」「網路與通訊」甚至無底線的「共同科」的字下半部刪掉；(2) 格線的淡色反鋸齒邊被讀成「有」「|」；(3) 造訪過的連結是紫色，原判斷「藍減紅 > 60」在邊界。另外 Tesseract 單行模式對某些清楚的行（「資管二」「個體經濟學」）在所有渲染都回空字串。
+- 修改（`src/lib/ocr/timetableGrid.ts`、`readTimetable.ts`）：底線只從行底往上連續找，且必須有一列是實心才移除；格線判斷改用較淡門檻（245）；連結判斷改「藍減綠 > 60」（藍、紫都算）；每行左右裁到文字範圍；全部讀數為空時改用 RAW_LINE＋小留白重讀；教室「BI18」若兩字母不是校園既有大樓代碼（ED/FL/HC/SG/RT/SS/GA）就視為 B＋誤讀的 1；課名「Pvthon」→Python；班級「末來」→未來。
+- 調整後成績：班級 28/28、課名 26/28、老師 20/28、教室 26/28。變形回歸（同圖放大 1.6 倍／縮小 0.85 倍／JPEG 60，舊版對新版）：課名 15→25、4→10、9→15；班級全部進步；老師在放大圖 20→18、教室在 JPEG 26→25 小幅退步。仍錯：老師罕見字（魏、炤、斌、蕭）、「高爾夫球」的球、B118 的 8；需靠確認畫面讓使用者修改。
+- 滲透測試結果：
+  - **已修：.ics 注入（低）**。`src/lib/ics.ts` 的跳脫只處理 `\n`、URL 完全未跳脫；實測標題放 `\r` 可多塞 `ATTACH:`、網址放 CRLF 可多塞 `DESCRIPTION:`。校園活動標題／網址來自外部抓取，屬不可信資料。改為所有換行跳脫成 `\n`、URL 移除控制字元；新增 `src/lib/__tests__/ics.test.ts`。
+  - 通過：解壓縮炸彈（426 KB、20000×20000 PNG）Chromium 0.8 秒、WebKit 4.1 秒回報「不是課表」，未當掉；CSV 匯出已防公式注入；OCR／匯入文字未經 HTML 輸出（Leaflet popup 只用內建資料）；`get_friend_schedule` 等好友 RPC 都檢查 `auth.uid()` 與已接受的好友關係；課表欄位有長度限制。
+  - Supabase security advisor（只讀）：11 項 SECURITY DEFINER 為刻意設計且各自檢查身分；**建議使用者到 Supabase 後台開啟 Leaked Password Protection**（未代為變更）；`pg_net` 在 public schema（低）。
+  - 未測：用兩個真實帳號在正式站嘗試越權（需建立測試帳號，會寫入正式資料庫，待使用者同意）。
+- 驗證：lint、typecheck PASS；vitest 348 passed／1 skipped；build PASS；Playwright `main-flows`＋`csp` 28/28 PASS。
+- 地圖圖釘遮擋（C 被校園中心標記蓋住、D 被全螢幕鈕擋住、K/G、FL/Z、RT/V 重疊）：已找到原因，**尚未修改**。
+
 ## 2026-11-29 18:40（台北）Claude：驗收 Codex 全面稽核（worktree fix/full-audit-codex，未 commit）
 - Codex 於最終檢查時額度用盡；Claude 補跑：lint、typecheck 通過；vitest **345 passed、1 skipped**；build 通過；Playwright E2E **138/140**（desktop＋mobile）。
 - 失敗 2 項皆為 `e2e/map-3d.spec.ts`（3D 地圖畫布 aria-label／OpenStreetMap 標示，需 WebGL 與外部圖磚）；在未修改的 main 以同一瀏覽器重跑同樣失敗，判定為既有環境限制，非本次修改（本次未動 src/features/explore）。

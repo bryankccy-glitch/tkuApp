@@ -11,7 +11,12 @@ export interface IcsEvent {
 }
 
 const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+// Every line break (CRLF, LF or a lone CR) becomes the literal \n, so text from outside (scraped event
+// titles) can never start a new property such as ATTACH or a second VEVENT.
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/([,;])/g, '\\$1');
+/** URL is a URI value, not text: drop control characters instead of escaping them. */
+// eslint-disable-next-line no-control-regex
+const uri = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, '');
 
 export function buildIcs(ev: IcsEvent): string {
   const lines = [
@@ -28,7 +33,7 @@ export function buildIcs(ev: IcsEvent): string {
   ];
   if (ev.location) lines.push(`LOCATION:${esc(ev.location)}`);
   if (ev.description) lines.push(`DESCRIPTION:${esc(ev.description)}`);
-  if (ev.url) lines.push(`URL:${ev.url}`);
+  if (ev.url) lines.push(`URL:${uri(ev.url)}`);
   if (ev.alarmMinutesBefore !== undefined) {
     lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(ev.title)}`, `TRIGGER:-PT${Math.max(0, Math.round(ev.alarmMinutesBefore))}M`, 'END:VALARM');
   }
