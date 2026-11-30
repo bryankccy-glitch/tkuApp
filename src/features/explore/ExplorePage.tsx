@@ -133,7 +133,7 @@ export default function ExplorePage() {
               onClick={() => setFull((v) => !v)}
               aria-label={full ? t('map3d.exitFullscreen') : t('map3d.fullscreen')}
               aria-pressed={full}
-              className="absolute bottom-10 left-2 z-[1000] flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink shadow-lift"
+              className="absolute bottom-10 right-2 z-[1000] flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink shadow-lift"
             >
               {full ? <Minimize2 className="h-5 w-5" aria-hidden /> : <Maximize2 className="h-5 w-5" aria-hidden />}
             </button>

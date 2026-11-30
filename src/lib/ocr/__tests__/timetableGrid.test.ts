@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectGrid, cellLineImages, normalizeRoom, parseCellLines } from '../timetableGrid';
-import { parsePeriodLabel, tidyCourse } from '../readTimetable';
+import { parsePeriodLabel, tidyCourse, tidyGroup } from '../readTimetable';
 
 /** A synthetic page: white, a header row, then a 9-rule × 15-rule grid like 查詢選課課表. */
 function page(opts: { cellW?: number; cellH?: number; noise?: boolean } = {}) {
@@ -90,6 +90,11 @@ describe('helpers', () => {
     expect(normalizeRoom('B 2l7')).toBe('B217');
     expect(normalizeRoom('sg 3I4')).toBe('SG314');
     expect(normalizeRoom('T 7O1')).toBe('T701');
+    // A misread 1 after the building letter is not a two-letter building.
+    expect(normalizeRoom('BI18')).toBe('B118');
+    expect(normalizeRoom('Bl17')).toBe('B117');
+    expect(normalizeRoom('SS 101')).toBe('SS101');
+    expect(normalizeRoom('FL 2O3')).toBe('FL203');
   });
   it('parsePeriodLabel', () => {
     expect(parsePeriodLabel('四')).toBe(4);
@@ -100,6 +105,11 @@ describe('helpers', () => {
   it('tidyCourse', () => {
     expect(tidyCourse('男、女生體育一高爾夫球興趣班')).toBe('男、女生體育－高爾夫球興趣班');
     expect(tidyCourse('英文(二)')).toBe('英文（二）');
+    expect(tidyCourse('Pvthon程式語言')).toBe('Python程式語言');
+  });
+  it('tidyGroup', () => {
+    expect(tidyGroup('末來 學學門')).toBe('未來學學門');
+    expect(tidyGroup('資管二')).toBe('資管二');
   });
 });
 
