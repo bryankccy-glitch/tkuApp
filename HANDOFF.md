@@ -1,22 +1,7 @@
 # TKU Campus OS — Development Handoff
 
-## 2026-11-30 17:00 Claude：接手 Codex 的圖示功能並上線
-- Codex 受沙箱限制無法 commit／開瀏覽器，由 Claude 補：`e2e/app-icons.spec.ts` 改為點可見的卡片（radio 為 sr-only，`.check()` 逾時），4/4 PASS；390px 截圖確認六款、選取狀態、刪除重加說明正確。
-- 原始設計圖 `design/app-icons-src/`（8.4 MB）不進 Git（.gitignore），原檔在使用者 `~/Downloads`；重產圖示前先複製回該資料夾再跑 `scripts/make-app-icons.py`。
-- 重跑驗證：lint、typecheck、build PASS；vitest 363 passed／1 skipped；Playwright app-icons、main-flows、rwd-pwa、csp PASS。真機加入主畫面 NOT RUN。
-
-## 2026-11-30 Codex：桌面圖示六款與「我的」設定（feat/app-icons）
-- 完成：`scripts/make-app-icons.py`（Pillow）偵測六張素材的卡片直邊，向內裁掉玻璃亮邊，以卡片內側顏色延伸圓角；24 張不透明滿版 PNG，180／192／512／maskable 512。Maskable 全圖縮至中央 408×408，再補卡片底色。已目視檢視實際輸出的六款 180px 總覽，未見外部背景、外部陰影或玻璃邊框亮線；保留卡片內部光感漸層，PNG 調色盤壓縮會有些微漸層色階。單檔最大 54,880 bytes（全部 <60,000 bytes）。素材原檔保持不變。
-- 完成：`public/icons/` 六個預設資產換 flame；favicon 只取火焰／翅膀、不含文字。`src/features/profile/AppIconSettings.tsx` 使用原生 radio、鍵盤空白鍵選取、可見 focus 與 aria；`tku.appIcon` 本機偏好預設及未知值回 flame。`src/main.tsx` 在 React 掛載及 SW 註冊前套用 apple-touch-icon／manifest link，選擇時同步替換。
-- 完成：九語系 `appIcon.*`，明確說明只於加入主畫面時讀圖示、原有圖示需刪除再加入；iPhone Safari 分享步驟。`make-zh-cn.py` 因本機沒有 OpenCC 無法執行（FAIL），只將本次新增區塊依 t2s 逐字方式補入簡中，沒有重新產生整份檔案。
-- 完成：`vite.config.ts` 共用 manifest 物件產生六份 `manifest-<id>.webmanifest`，亦支援 dev；主／變體共用穩定 `id: '/'`。保留 `theme_color`／`background_color` 紅色，因現有 launch splash 仍使用紅色；不因圖示配色改變啟動畫面。未改 CSP。SW 排除所有 variants 及變體 manifest，預設圖示照舊預快取。
-- **PASS**：最終 `npm run lint && npm run typecheck && npm run test && npm run build`；Vitest **363 passed、1 skipped**（既有外部題庫評測略過），包含原有 LoginPage 內 ProfilePage 測試。新增 9 項偏好／link 單元測試、2 項設定介面測試（包含鍵盤空白鍵選擇）。建置仍有既有 chunk size 提醒，單元測試仍有既有地圖 act 警告，未修改相關範圍。
-- **PASS**：讀取 dist 逐欄比對六份 manifest，除了 icons 外與主 manifest 相同；所有圖示路徑存在；SW 無 variants／變體 manifest，仍有四張預設圖示；24 張 PNG 的尺寸、不透明與檔案大小檢查通過。`git diff --check` 通過。
-- **FAIL（環境）／NOT RUN（瀏覽器斷言）**：`npx playwright test e2e/app-icons.spec.ts --project=mobile` 的 preview server 因 `listen EPERM` 無法啟動；另直接啟動 Chromium 亦遭 macOS MachPort `Permission denied (1100)`。因此 **390px 我的頁截圖尚未產生、實際瀏覽器互動尚未驗證**；沒有用合成畫面取代。已加入可重跑的 E2E（390px、方向鍵、持久化、link、manifest／SW 比對），成功時會存 `.tmp/app-icons/profile-icons-390.png`。
-- 本機成果：`.tmp/app-icons/overview.png`（六張真正輸出的 180px 圖示總覽）、`crops.log`、`tests.log`、`build.log`、`playwright.log`；`.tmp/` 已加入 gitignore。
-- **FAIL（環境）**：Git stage 無法建立 `/Users/chengchenyou/Desktop/tkuApp/.git/worktrees/tkuApp-icons/index.lock`（Operation not permitted），所以無法完成要求的 commit。預定訊息：`feat: add selectable home screen app icons`。沒有 push／部署，禁止修改的 OCR／explore／ics 範圍沒有改動。
-- 環境處理：原 `node_modules` 是連向 `../tkuApp/node_modules` 的 symlink，typecheck 無法寫該處 `.tmp`（EPERM）；已在本 worktree 內複製既有依賴並取代 symlink，未新增依賴、未修改原專案的依賴。
-- **Next Steps**：在允許 localhost 及 Chromium 的環境跑上述 E2E，檢視 390px 截圖；在允許 Git worktree 中繼資料寫入的環境 stage 本次檔案與六張設計原檔後，以預定 Conventional Commit 提交至 feat/app-icons。真實 iPhone／Android 加入主畫面驗證 **NOT RUN**。
+## 2026-11-30 Claude：撤回 App 圖示改版（PR #9）
+- 使用者決定不換圖示：revert PR #9 合併（`9fec5cf`），恢復原本圖示，移除「我的」頁的桌面圖示設定、變體圖示與 manifest。PR #8（地圖、課表辨識、.ics）保留。分支 `feat/app-icons` 與 worktree `../tkuApp-icons` 仍保留，之後要重新上線可從那裡再開 PR。
 
 ## 2026-11-30 16:40（台北）Claude：課表截圖辨識調整＋課表功能滲透測試（main 工作目錄，未 commit、未部署）
 - 測試資料：使用者提供的 iPhone 截圖（115-1「查詢選課課表」，1170×2532，含他人姓名學號，只在本機測、未進 Git）。逐格人工核對 28 格作為正確答案。

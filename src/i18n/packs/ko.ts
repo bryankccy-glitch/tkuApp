@@ -1,17 +1,6 @@
 // ko: pre-translated interface strings (from en.ts). Missing keys fall back to English.
 // When English strings change, add/update the same keys here (checked by src/i18n/__tests__/languages.test.ts).
 const pack = {
-  "appIcon": {
-    "title": "홈 화면 아이콘",
-    "flame": "불꽃",
-    "obsidian": "흑요석",
-    "black": "검정",
-    "white": "흰색",
-    "light-plain": "밝은 정자체",
-    "light-italic": "밝은 기울임체",
-    "note": "휴대폰은 홈 화면에 추가할 때만 아이콘을 읽습니다. 이미 추가했다면 기존 아이콘을 삭제한 후 다시 추가해야 선택한 아이콘이 적용됩니다.",
-    "iphone": "iPhone: Safari에서 열고 공유 → 홈 화면에 추가를 누르세요."
-  },
   "map3d": {
     "mode": "지도 모드",
     "scene": "담강 캠퍼스 3D 지도",
