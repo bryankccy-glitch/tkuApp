@@ -1,17 +1,6 @@
 // th: pre-translated interface strings (from en.ts). Missing keys fall back to English.
 // When English strings change, add/update the same keys here (checked by src/i18n/__tests__/languages.test.ts).
 const pack = {
-  "appIcon": {
-    "title": "ไอคอนหน้าจอโฮม",
-    "flame": "เปลวไฟ",
-    "obsidian": "ออบซิเดียน",
-    "black": "ดำ",
-    "white": "ขาว",
-    "light-plain": "สีอ่อนตัวตรง",
-    "light-italic": "สีอ่อนตัวเอียง",
-    "note": "โทรศัพท์จะอ่านไอคอนเฉพาะตอนเพิ่มไปยังหน้าจอโฮม หากเพิ่มไว้แล้ว ให้ลบไอคอนเดิมแล้วเพิ่มใหม่เพื่อใช้ไอคอนที่เลือก",
-    "iphone": "iPhone: เปิดใน Safari แล้วแตะ แชร์ → เพิ่มไปยังหน้าจอโฮม"
-  },
   "map3d": {
     "mode": "โหมดแผนที่",
     "scene": "แผนที่ 3D วิทยาเขตตั้นเจียง",

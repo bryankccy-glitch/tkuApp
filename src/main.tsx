@@ -1,4 +1,3 @@
-import { applyAppIcon, getAppIcon } from './lib/appIcon';
 import { StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
@@ -18,8 +17,6 @@ import { installIosShortViewport } from './lib/iosShortViewport';
 import { installPwaUpdates } from './lib/pwaUpdate';
 import { reloadForNewVersion } from './app/RouteError';
 
-// Apply before React mounts and before PWA registration.
-applyAppIcon(getAppIcon());
 disablePageZoom();
 installIosShortViewport();
 installPwaUpdates();

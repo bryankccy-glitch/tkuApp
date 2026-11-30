@@ -1,17 +1,6 @@
 // ja: pre-translated interface strings (from en.ts). Missing keys fall back to English.
 // When English strings change, add/update the same keys here (checked by src/i18n/__tests__/languages.test.ts).
 const pack = {
-  "appIcon": {
-    "title": "ホーム画面アイコン",
-    "flame": "炎",
-    "obsidian": "黒曜石",
-    "black": "ブラック",
-    "white": "ホワイト",
-    "light-plain": "ライト・標準",
-    "light-italic": "ライト・斜体",
-    "note": "スマートフォンはホーム画面に追加するときだけアイコンを読み込みます。すでに追加済みの場合は、元のアイコンを削除してから再度追加すると、選んだアイコンになります。",
-    "iphone": "iPhone：Safariで開き、共有 → ホーム画面に追加をタップしてください。"
-  },
   "map3d": {
     "mode": "地図モード",
     "scene": "淡江キャンパス3D地図",

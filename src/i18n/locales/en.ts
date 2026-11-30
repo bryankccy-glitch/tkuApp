@@ -1,16 +1,5 @@
 // Generated from the translation store; edit keys here directly is fine.
 const en = {
-  "appIcon": {
-    "title": "Home screen icon",
-    "flame": "Flame",
-    "obsidian": "Obsidian",
-    "black": "Black",
-    "white": "White",
-    "light-plain": "Light upright",
-    "light-italic": "Light italic",
-    "note": "Your phone reads the icon only when you add the app to your home screen. If already added, remove it first, then add it again to use your chosen icon.",
-    "iphone": "iPhone: open in Safari, then tap Share → Add to Home Screen."
-  },
   "map3d": {
     "mode": "Map mode",
     "scene": "Tamkang campus 3D map",
