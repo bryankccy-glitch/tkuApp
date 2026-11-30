@@ -1,5 +1,16 @@
 // Generated from the translation store; edit keys here directly is fine.
 const zh = {
+  "appIcon": {
+    "title": "桌面圖示",
+    "flame": "赤焰",
+    "obsidian": "曜石",
+    "black": "純黑",
+    "white": "純白",
+    "light-plain": "淺色正體",
+    "light-italic": "淺色斜體",
+    "note": "手機只會在「加入主畫面」時讀取圖示。已加入主畫面？請先刪除原本的圖示，再重新加入，才會換成選擇的款式。",
+    "iphone": "iPhone：使用 Safari 開啟，點分享 → 加入主畫面。"
+  },
   "map3d": {
     "mode": "地圖模式",
     "scene": "淡江校園 3D 地圖",

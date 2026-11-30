@@ -1,6 +1,17 @@
 // vi: pre-translated interface strings (from en.ts). Missing keys fall back to English.
 // When English strings change, add/update the same keys here (checked by src/i18n/__tests__/languages.test.ts).
 const pack = {
+  "appIcon": {
+    "title": "Biểu tượng màn hình chính",
+    "flame": "Ngọn lửa",
+    "obsidian": "Hắc diện thạch",
+    "black": "Đen",
+    "white": "Trắng",
+    "light-plain": "Sáng chữ đứng",
+    "light-italic": "Sáng chữ nghiêng",
+    "note": "Điện thoại chỉ đọc biểu tượng khi thêm ứng dụng vào màn hình chính. Nếu đã thêm, hãy xóa biểu tượng cũ rồi thêm lại để dùng biểu tượng đã chọn.",
+    "iphone": "iPhone: mở bằng Safari, nhấn Chia sẻ → Thêm vào Màn hình chính."
+  },
   "map3d": {
     "mode": "Chế độ bản đồ",
     "scene": "Bản đồ 3D khuôn viên Đạm Giang",
