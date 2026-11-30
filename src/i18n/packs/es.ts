@@ -1,6 +1,17 @@
 // es: pre-translated interface strings (from en.ts). Missing keys fall back to English.
 // When English strings change, add/update the same keys here (checked by src/i18n/__tests__/languages.test.ts).
 const pack = {
+  "appIcon": {
+    "title": "Icono de pantalla de inicio",
+    "flame": "Llama",
+    "obsidian": "Obsidiana",
+    "black": "Negro",
+    "white": "Blanco",
+    "light-plain": "Claro recto",
+    "light-italic": "Claro cursivo",
+    "note": "El teléfono solo lee el icono al añadir la app a la pantalla de inicio. Si ya la añadiste, elimina el icono anterior y vuelve a añadirla para usar el icono elegido.",
+    "iphone": "iPhone: abre Safari y toca Compartir → Añadir a pantalla de inicio."
+  },
   "map3d": {
     "mode": "Modo de mapa",
     "scene": "Mapa 3D del campus de Tamkang",

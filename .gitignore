@@ -13,3 +13,7 @@ test-results
 playwright-report
 dist-preview
 public/ocr
+
+# Local verification artifacts
+.tmp/
+design/app-icons-src/

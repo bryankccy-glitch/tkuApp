@@ -1,6 +1,17 @@
 // id: pre-translated interface strings (from en.ts). Missing keys fall back to English.
 // When English strings change, add/update the same keys here (checked by src/i18n/__tests__/languages.test.ts).
 const pack = {
+  "appIcon": {
+    "title": "Ikon layar utama",
+    "flame": "Api",
+    "obsidian": "Obsidian",
+    "black": "Hitam",
+    "white": "Putih",
+    "light-plain": "Terang tegak",
+    "light-italic": "Terang miring",
+    "note": "Ponsel hanya membaca ikon saat aplikasi ditambahkan ke layar utama. Jika sudah ditambahkan, hapus ikon lama lalu tambahkan lagi untuk memakai ikon pilihan Anda.",
+    "iphone": "iPhone: buka di Safari, ketuk Bagikan → Tambahkan ke Layar Utama."
+  },
   "map3d": {
     "mode": "Mode peta",
     "scene": "Peta 3D kampus Tamkang",

@@ -11,6 +11,7 @@ import { useTheme, type ThemePref } from '@/app/ThemeProvider';
 import { useTranslation } from 'react-i18next';
 import { ReminderSettings } from './ReminderSettings';
 import { WidgetSettings } from './WidgetSettings';
+import { AppIconSettings } from './AppIconSettings';
 import { LanguagePicker } from './LanguagePicker';
 import { useProfile, useUpdateProfile } from '@/lib/hooks';
 import { downloadText } from '@/lib/ics';
@@ -168,6 +169,7 @@ export default function ProfilePage() {
         <LanguagePicker />
       </section>
 
+      <AppIconSettings />
       <ReminderSettings />
       <WidgetSettings />
 
