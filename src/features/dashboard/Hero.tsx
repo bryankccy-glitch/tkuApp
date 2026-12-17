@@ -76,7 +76,7 @@ export function Hero({ name, summary, cheer }: { name?: string; summary?: HeroSu
           <h1 id="hero-greeting" className="mt-1 text-[1.625rem] font-bold leading-tight tracking-tight">
             {name ? t('greeting.withName', { greeting: t(`greeting.${g}.title`), name }) : t(`greeting.${g}.title`)}
           </h1>
-          <p className="mt-1 text-body text-white/90">{cheer ? t(`greeting.cheer.${cheer.key}`, cheer.vars) : t(`greeting.${g}.line`)}</p>
+          <p className="mt-1 text-body text-white/90">{cheer ? t(`greeting.cheer.${cheer.key}`, cheer.vars ?? {}) : t(`greeting.${g}.line`)}</p>
           {summaryText !== undefined ? (
             <p className="mt-2 text-caption text-white/80">{summaryText}</p>
           ) : (
