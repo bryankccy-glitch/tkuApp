@@ -81,6 +81,23 @@ export function dueFriendNotices(rows: FriendRow[], names: Map<string, string>, 
 
 export interface RunResult { users: number; sent: number; failed: number; removed: number }
 
+/**
+ * The subscription was made with an earlier server (VAPID) key, so the push service will never accept
+ * it: Apple answers 403 {"reason":"VapidPkHashMismatch"}, FCM 403 "...do not correspond to the credentials
+ * used to create the subscriptions". Other 403s (e.g. a bad JWT from our own config) keep the subscription.
+ */
+export const SERVER_KEY_MISMATCH = /VapidPkHashMismatch|do not correspond to the credentials/i;
+
+/** The push service's short failure reason (JSON `reason` when present), capped for logging. */
+export function pushFailureReason(e: unknown): string {
+  const body = typeof e === 'object' && e !== null && 'body' in e ? String((e as { body: unknown }).body ?? '') : '';
+  try {
+    const parsed = JSON.parse(body) as { reason?: unknown };
+    if (typeof parsed.reason === 'string') return parsed.reason.slice(0, 120);
+  } catch { /* not JSON */ }
+  return body.slice(0, 120);
+}
+
 export async function runPushReminders(db: SupabaseClient, send: (sub: Sub, msg: PushMessage) => Promise<void>, now = new Date()): Promise<RunResult> {
   const { data, error } = await db.from('push_subscriptions').select('endpoint,user_id,p256dh,auth,class_minutes,tasks');
   if (error) throw new Error(error.message);
@@ -143,11 +160,14 @@ export async function runPushReminders(db: SupabaseClient, send: (sub: Sub, msg:
           delivered = true;
         } catch (e) {
           const status = typeof e === 'object' && e !== null && 'statusCode' in e ? e.statusCode : undefined;
-          if (status === 404 || status === 410) {
+          const reason = pushFailureReason(e);
+          if (status === 404 || status === 410 || (status === 403 && SERVER_KEY_MISMATCH.test(reason))) {
             await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
             result.removed += 1;
           } else {
             result.failed += 1;
+            // Status and the push service's reason only: never the endpoint or subscription keys.
+            console.warn('push-reminders send_failed', JSON.stringify({ status, reason, host: new URL(sub.endpoint).host }));
           }
         }
         // Retry only the failed device; successful devices retain their claims.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueClassReminders, dueFriendNotices, dueTaskReminders, runPushReminders, type Sub, type PushMessage } from '../push-reminders.js';
+import { dueClassReminders, dueFriendNotices, dueTaskReminders, pushFailureReason, runPushReminders, SERVER_KEY_MISMATCH, type Sub, type PushMessage } from '../push-reminders.js';
 import type { EntryRow } from '../widget.js';
 
 const e = (weekday: number, start: string, end: string, name: string, room = 'B217'): EntryRow => ({ weekday, start_time: `${start}:00`, end_time: `${end}:00`, room, name });
@@ -102,6 +102,7 @@ describe('runPushReminders', () => {
       { endpoint: 'https://fcm.googleapis.com/a', user_id: 'u1', p256dh: 'k', auth: 'a', class_minutes: 10, tasks: true },
       { endpoint: 'https://fcm.googleapis.com/gone', user_id: 'u1', p256dh: 'k', auth: 'a', class_minutes: 10, tasks: true },
       { endpoint: 'https://evil.example/x', user_id: 'u1', p256dh: 'k', auth: 'a', class_minutes: 10, tasks: true },
+      { endpoint: 'https://web.push.apple.com/stale', user_id: 'u1', p256dh: 'k', auth: 'a', class_minutes: 10, tasks: true },
     ];
     const sentIds = new Set<string>();
     const deleted: string[] = [];
@@ -142,11 +143,12 @@ describe('runPushReminders', () => {
     const send = async (s: Sub, m: PushMessage) => {
       expect(s.endpoint).not.toContain('evil.example');
       if (s.endpoint.endsWith('gone')) throw Object.assign(new Error('gone'), { statusCode: 410 });
+      if (s.endpoint.endsWith('stale')) throw Object.assign(new Error('stale key'), { statusCode: 403, body: '{"reason":"VapidPkHashMismatch"}' });
       delivered.push(`${s.endpoint}|${m.id}`);
     };
     const first = await runPushReminders(db, send, at('08:00'));
-    expect(first).toMatchObject({ users: 1, sent: 1, removed: 2 });
-    expect(deleted).toEqual(['https://evil.example/x', 'https://fcm.googleapis.com/gone']);
+    expect(first).toMatchObject({ users: 1, sent: 1, removed: 3, failed: 0 });
+    expect(deleted).toEqual(['https://evil.example/x', 'https://fcm.googleapis.com/gone', 'https://web.push.apple.com/stale']);
     const again = await runPushReminders(db, send, at('08:01'));
     expect(again.sent).toBe(0); // already sent
     expect(delivered).toEqual(['https://fcm.googleapis.com/a|class:2026-10-19:08:10:統計學']);
@@ -154,6 +156,17 @@ describe('runPushReminders', () => {
 });
 
 describe('friend notices', () => {
+  it('drops subscriptions made with an earlier server key but keeps other 403 failures', () => {
+    const mismatch = Object.assign(new Error('403'), { statusCode: 403, body: '{"reason":"VapidPkHashMismatch"}' });
+    const fcm = Object.assign(new Error('403'), { statusCode: 403, body: 'the VAPID credentials in the authorization header do not correspond to the credentials used to create the subscriptions.' });
+    const badJwt = Object.assign(new Error('403'), { statusCode: 403, body: '{"reason":"BadJwtToken"}' });
+    expect(SERVER_KEY_MISMATCH.test(pushFailureReason(mismatch))).toBe(true);
+    expect(SERVER_KEY_MISMATCH.test(pushFailureReason(fcm))).toBe(true);
+    expect(pushFailureReason(badJwt)).toBe('BadJwtToken');
+    expect(SERVER_KEY_MISMATCH.test(pushFailureReason(badJwt))).toBe(false);
+    expect(pushFailureReason(new Error('network'))).toBe('');
+  });
+
   it('tells the addressee about a new request and the requester when it is accepted', () => {
     const now = new Date('2026-10-20T12:00:00Z');
     const names = new Map([['a', '小明'], ['b', '小華']]);

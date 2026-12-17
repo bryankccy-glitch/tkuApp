@@ -212,6 +212,8 @@ Claude Code（2026-11-26 搬到新 Vercel 帳號重新上線）；先前 Claude 
 
 - **i18next 升級與 3D 測試修正 — Claude Code（2026-12-17）**：`i18next` 23→27、`react-i18next` 15→18（GHSA-6jcc-5g8w-32mx），`npm audit --omit=dev` 歸零。新版行為差異：空字串預設視為缺譯會退回中文 → `src/i18n/index.ts` 明確設 `returnEmptyString: true`（英文 `course.periodSuffix` 刻意留空）；型別較嚴，`t()` options 改傳 `{}`。`e2e/map-3d.spec.ts` 失敗根因：假樣式 `tiles: []` 讓 MapLibre 拋 `TypeError ... reading 'replace'` 而退回 2D；改成回傳空圖磚的網址並補 TileJSON 同款署名，斷言不變。驗證：lint、typecheck、Vitest 352、build、E2E 全部 140 項通過（3D 連跑 3 次皆過）。分支 `fix/i18next-27`，尚未推送與部署。
 
+- **推播金鑰輪換後提醒一直失敗 — Claude Code（2026-12-17）**：線上 `net._http_response` 顯示 6 小時內 sent 1、failed 約 45；3 筆 `push_subscriptions` 皆建於 11/26 換帳號（VAPID 金鑰新產生）之前。根因：`savePushSubscription` 用 `getSubscription() ?? subscribe()`，手機上已有舊金鑰訂閱就原樣沿用，使用者「關掉再開」也無效；伺服器只在 404/410 刪訂閱，舊訂閱每分鐘重試。修正（分支 `fix/push-key-rotation`，接在 `fix/i18next-27` 後）：前端比對 `sub.options.applicationServerKey`，不同就 unsubscribe → 用新金鑰重訂閱並刪舊 endpoint（瀏覽器不回報金鑰時沿用）；伺服器 403 且原因為 `VapidPkHashMismatch`（Apple）或 FCM「do not correspond」才刪訂閱，其他 403（如 BadJwtToken）保留；失敗時 `console.warn` 只記 status、reason、推播服務網域。Vitest 355、build、E2E 主要流程＋CSP 通過。上線後：舊訂閱會在下次推播時被清掉，使用者重新打開 App（已授權通知）會自動用新金鑰訂閱。01:55 那 1 筆成功的原因未明，上線後看 `send_failed` 紀錄判斷。
+
 ## Next Steps
 - **推播阻擋項（Codex 2026-10-22）**：程式已發布；開發者仍需安全地把 Supabase Vault 的 cron_secret 與 Vercel Production CRON_SECRET 設為同一值（不要貼對話、Git 或文件；環境變數變更後須重新部署）。本輪部署沒有更換這些秘密，也沒有再使用一次性手動驗證授權。從已登入且通知權限已授予的主畫面 App 開啟以補建訂閱，確認訂閱數增加、cron HTTP 200，再點「伺服器推播測試」及確認真實到點上課通知；尚未做這些真機驗證。
 - **桌面小工具**：使用者在 iPhone 裝 Scriptable 實測後依截圖微調；第二階段 B（原生 App＋WidgetKit，需 Xcode 與 Apple Developer）尚未開始
