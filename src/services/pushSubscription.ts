@@ -25,6 +25,13 @@ async function registration(): Promise<ServiceWorkerRegistration> {
   ]);
 }
 
+/** True unless the browser reports a different server key (older browsers report none: keep the subscription). */
+function sameKey(current: ArrayBuffer | null | undefined, key: Uint8Array): boolean {
+  if (!current) return true;
+  const bytes = new Uint8Array(current);
+  return bytes.length === key.length && bytes.every((b, i) => b === key[i]);
+}
+
 /** Subscribes (or reuses the existing subscription) and saves it with the current settings. */
 export async function savePushSubscription(userId: string, prefs: ReminderPrefs): Promise<string> {
   if (!pushAvailable() || !supabase) throw new Error('push unavailable');
@@ -35,8 +42,16 @@ export async function savePushSubscription(userId: string, prefs: ReminderPrefs)
   const key = keyBytes(config.publicKey);
   if (key.length !== 65 || key[0] !== 4) throw new Error('invalid public key');
   const reg = await registration();
-  const sub = (await reg.pushManager.getSubscription())
-    ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+  let sub = await reg.pushManager.getSubscription();
+  // A subscription made with an earlier server key is rejected by the push service forever:
+  // replace it instead of re-saving it (the server key was rotated on 2026-11-26).
+  let staleEndpoint: string | null = null;
+  if (sub && !sameKey(sub.options?.applicationServerKey, key)) {
+    staleEndpoint = sub.endpoint;
+    if (!(await sub.unsubscribe())) throw new Error('unsubscribe failed');
+    sub = null;
+  }
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
   if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) throw new Error('incomplete subscription');
   const { error } = await supabase.from('push_subscriptions').upsert({
@@ -48,6 +63,8 @@ export async function savePushSubscription(userId: string, prefs: ReminderPrefs)
     tasks: prefs.tasks,
   }, { onConflict: 'endpoint' });
   if (error) throw new Error(error.message);
+  // Best effort: the server also drops endpoints the push service reports as mismatched.
+  if (staleEndpoint && staleEndpoint !== json.endpoint) await supabase.from('push_subscriptions').delete().eq('endpoint', staleEndpoint);
   return json.endpoint;
 }
 

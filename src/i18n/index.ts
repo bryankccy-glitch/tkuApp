@@ -44,6 +44,8 @@ void i18n.use(initReactI18next).init({
   fallbackLng: (code: string) => (code === 'zh-TW' ? [] : code === 'zh-CN' ? ['zh-TW'] : ['en', 'zh-TW']),
   interpolation: { escapeValue: false }, // React escapes
   returnNull: false,
+  // Some languages intentionally translate a word to '' (e.g. course.periodSuffix in English); keep it empty instead of falling back to Chinese.
+  returnEmptyString: true,
 });
 
 async function loadBundle(code: string): Promise<void> {
@@ -98,7 +100,7 @@ export const prepareLanguage = loadLanguage;
 export function withLanguage<T>(code: string, fn: () => T): T {
   const { language, t: translate } = i18n;
   i18n.language = code;
-  i18n.t = ((key: string, options?: Record<string, unknown>) => translate(key, { lng: code, ...options })) as typeof i18n.t;
+  i18n.t = ((key: string, options?: Record<string, unknown>) => translate(key, { lng: code, ...options })) as unknown as typeof i18n.t;
   try {
     return fn();
   } finally {
