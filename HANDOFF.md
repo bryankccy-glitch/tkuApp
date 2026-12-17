@@ -208,6 +208,7 @@ Claude Code（2026-11-26 搬到新 Vercel 帳號重新上線）；先前 Claude 
 - npm audit 有建置工具鏈警告，尚未處理
 
 - **安全掃描與地圖套件升級 — Claude Code（2026-12-17）**：`npm audit --omit=dev` 回報 `maplibre-gl` <5.24.1 有 critical（GHSA-jrc7-96c5-q579，DOM.sanitize XSS 繞過）→ 升到 5.24.2（patch 版，分支 `fix/maplibre-security`）。`i18next` <26.3.4 有 moderate（GHSA-6jcc-5g8w-32mx，deepExtend DoS），修正需升 major 27，暫不動。驗證：lint、typecheck、Vitest 50 檔 352 項、build 通過；E2E csp＋geolocation 全過。`e2e/map-3d.spec.ts:9`（3D 真實畫布）在 5.24.0 與 5.24.2 都失敗（本機無頭 Chromium 1248：有時缺署名連結、有時 3D 載入失敗退回 2D），非升級造成，待查。另：`api/push*.ts` VAPID 聯絡網址已是新網域，先前待辦可結案。Supabase 安全顧問：外洩密碼保護（HaveIBeenPwned）仍未開，需使用者在主控台開啟。
+  - 已上線（使用者同意）：PR #11 合併為 main `0503cd0`，依上方 `git archive` 方式部署到 `tku-campus-os`（`dpl_5wuA2qS9NTFXt9npkbSiG241QeyC`），正式站地圖分塊確認為 5.24.2。PR 上的 Vercel 檢查失敗是舊帳號（已停用）的 Git 整合，可忽略。
 
 ## Next Steps
 - **推播阻擋項（Codex 2026-10-22）**：程式已發布；開發者仍需安全地把 Supabase Vault 的 cron_secret 與 Vercel Production CRON_SECRET 設為同一值（不要貼對話、Git 或文件；環境變數變更後須重新部署）。本輪部署沒有更換這些秘密，也沒有再使用一次性手動驗證授權。從已登入且通知權限已授予的主畫面 App 開啟以補建訂閱，確認訂閱數增加、cron HTTP 200，再點「伺服器推播測試」及確認真實到點上課通知；尚未做這些真機驗證。
