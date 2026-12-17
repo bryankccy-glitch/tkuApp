@@ -16,11 +16,23 @@ test('3D at 390px: real canvas, attribution, selection, persistence, 2D restore 
   });
   // Offline fixture exercises the real renderer and worker under production CSP.
   // Empty tiles deliberately avoid inventing campus footprints; live data needs online QA.
-  await page.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ json: {
+  await page.route('https://tiles.openfreemap.org/**', (route) => {
+    // Empty vector tiles: valid but contain no features, so no footprints are invented.
+    if (route.request().url().includes('/e2e-empty/')) return route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: Buffer.alloc(0) });
+    return route.fulfill({ json: {
     version: 8,
-    sources: { openmaptiles: { type: 'vector', tiles: [] } },
+    sources: { openmaptiles: {
+      type: 'vector',
+      // MapLibre needs at least one tile URL template; an empty list throws while loading.
+      tiles: ['https://tiles.openfreemap.org/e2e-empty/{z}/{x}/{y}.pbf'],
+      // Same credit text the live TileJSON (tiles.openfreemap.org/planet) supplies to the attribution control.
+      attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> '
+        + '<a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> '
+        + 'Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+    } },
     layers: [{ id: 'building', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', paint: { 'fill-color': '#aaa' } }],
-  } }));
+  } });
+  });
   const violations: string[] = [];
   await page.exposeFunction('reportMapViolation', (v: string) => violations.push(v));
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => {
